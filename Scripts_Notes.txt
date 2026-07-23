@@ -1,0 +1,286 @@
+Bat myco/micro-biomes
+Notes
+Dr. Sarah McGrath-Blaser
+Dec/Jan 2025/2026
+
+-Unzipped and placed all Bat fastq files in their own separate folders
+-Sequences -> Bacteria -> Bats 
+-Sequences -> Fungi -> Bats
+-In Ubuntu app, activated QIIME2
+	-Version 2025.10
+-Couldn't get manifest file to write correctly with the unzipped fastqs and external hard drive was read only so...
+-Moved files to Linux home directory and zipped them
+(qiime2-amplicon-2025.10) semcgrat@DESKTOP-CVS9KKI:/mnt/f/Research_projects/Bat_micro_myco_biomes/Sequences/Bacteria/Bats$ mkdir -p ~/bat_fastqs
+cp /mnt/f/Research_projects/Bat_micro_myco_biomes/Sequences/Bacteria/Bats/*.fastq ~/bat_fastqs/
+cd ~/bat_fastqs
+gzip *.fastq
+-Used python script to create manifest file
+(qiime2-amplicon-2025.10) semcgrat@DESKTOP-CVS9KKI:~/bat_fastqs$ python3 - << 'EOF'
+import os
+
+path = os.getcwd()
+with open("manifest.tsv", "w") as f:
+    f.write("sample-id\tforward-absolute-filepath\treverse-absolute-filepath\n")
+    for i in range(1, 65):
+        f.write(f"{i}\t{path}/{i}_zr25772_V3V4_R1.fastq.gz\t{path}/{i}_zr25772_V3V4_R2.fastq.gz\n")
+EOF
+-Imported sequences into QIIME2
+(qiime2-amplicon-2025.10) semcgrat@DESKTOP-CVS9KKI:~/bat_fastqs$ qiime tools import   --type 'SampleData[PairedEndSequencesWithQuality]'   --input-path manifest.tsv   --output-path paired-end-demux.qza   --input-format PairedEndFastqManifestPhred33V2
+/home/semcgrat/miniconda3/envs/qiime2-amplicon-2025.10/lib/python3.10/site-packages/unifrac/__init__.py:9: UserWarning: pkg_resources is deprecated as an API. See https://setuptools.pypa.io/en/latest/pkg_resources.html. The pkg_resources package is slated for removal as early as 2025-11-30. Refrain from using this package or pin to Setuptools<81.
+  import pkg_resources
+Imported manifest.tsv as PairedEndFastqManifestPhred33V2 to paired-end-demux.qza
+-Summarized demultiplexed data
+Imported manifest.tsv as PairedEndFastqManifestPhred33V2 to paired-end-demux.qza
+(qiime2-amplicon-2025.10) semcgrat@DESKTOP-CVS9KKI:~/bat_fastqs$ qiime demux summarize \
+  --i-data paired-end-demux.qza \
+  --o-visualization paired-end-demux.qzv
+/home/semcgrat/miniconda3/envs/qiime2-amplicon-2025.10/lib/python3.10/site-packages/unifrac/__init__.py:9: UserWarning: pkg_resources is deprecated as an API. See https://setuptools.pypa.io/en/latest/pkg_resources.html. The pkg_resources package is slated for removal as early as 2025-11-30. Refrain from using this package or pin to Setuptools<81.
+  import pkg_resources
+Saved Visualization to: paired-end-demux.qzv
+-Copied file back onto external hard drive for visualization
+(qiime2-amplicon-2025.10) semcgrat@DESKTOP-CVS9KKI:~/bat_fastqs$ cp paired-end-demux.qzv /mnt/f/Research_projects/Bat_micro_myco_biomes/Sequences/Bacteria/Bats/
+-Ran DADA2
+	-Based on the primer set Zymo Qick-16S NGS Library Prep Kit V3-V4 region, 341f  (CCTACGGGDGGCWGCAG, CCTAYGGGGYGCWGCAG, 17 bp) 806r (GACTACNVGGGTMTCTAATCC, 24 bp), and quality info from the demux visualization, (https://www.rpicorp.com/products/zymo-products/microbiomics/quick-16s-plus-ngs-library-prep-kit-v3-v4-udi-w-primer-set-4.html)
+DADA2 needs sufficient overlap:
+\mathrm{trunc-len-f}+\mathrm{trunc-len-r}\geq \mathrm{amplicon\  length}+20
+Using \mathrm{amplicon\  length}\approx 460:
+\mathrm{trunc-len-f}+\mathrm{trunc-len-r}\geq 480
+I trimmed the primers and chose 300 f and 280 r as the DADA2 parameters
+(qiime2-amplicon-2025.10) semcgrat@DESKTOP-CVS9KKI:~/bat_fastqs$ qiime dada2 denoise-paired \                                    --i-demultiplexed-seqs paired-end-demux.qza \
+  --p-trim-left-f 17 \
+  --p-trim-left-r 24 \
+  --p-trunc-len-f 300 \
+  --p-trunc-len-r 280 \
+  --o-table table.qza \
+  --o-representative-sequences rep-seqs.qza \
+  --o-denoising-stats denoising-stats.qza \
+  --o-base-transition-stats base-transition-stats.qza
+/home/semcgrat/miniconda3/envs/qiime2-amplicon-2025.10/lib/python3.10/site-packages/unifrac/__init__.py:9: UserWarning: pkg_resources is deprecated as an API. See https://setuptools.pypa.io/en/latest/pkg_resources.html. The pkg_resources package is slated for removal as early as 2025-11-30. Refrain from using this package or pin to Setuptools<81.
+  import pkg_resources
+Saved FeatureTable[Frequency] to: table.qza
+Saved FeatureData[Sequence] to: rep-seqs.qza
+Saved SampleData[DADA2Stats] to: denoising-stats.qza
+Saved DADA2BaseTransitionStats to: base-transition-stats.qza
+-Next I need to do the same steps for fungal sequences
+(qiime2-amplicon-2025.10) semcgrat@DESKTOP-CVS9KKI:~/bat_fastqs$ mkdir -p ~/bat_fastqs_fungi
+cp /mnt/f/Research_projects/Bat_micro_myco_biomes/Sequences/Fungi/Bats/*.fastq ~/bat_fastqs_fungi/
+cd ~/bat_fastqs_fungi
+gzip *.fastq
+-Imported into QIIME2
+(qiime2-amplicon-2025.10) semcgrat@DESKTOP-CVS9KKI:~/bat_fastqs_fungi$ qiime tools import   --type 'SampleData[PairedEndSequencesWithQuality]'   --input-path manifest.tsv   --output-path paired-end-demux.qza   --input-format PairedEndFastqManifestPhred33V2
+/home/semcgrat/miniconda3/envs/qiime2-amplicon-2025.10/lib/python3.10/site-packages/unifrac/__init__.py:9: UserWarning: pkg_resources is deprecated as an API. See https://setuptools.pypa.io/en/latest/pkg_resources.html. The pkg_resources package is slated for removal as early as 2025-11-30. Refrain from using this package or pin to Setuptools<81.
+  import pkg_resources
+ Imported manifest.tsv as PairedEndFastqManifestPhred33V2 to paired-end-demux.qza
+-Summarized the demultiplexed seqs
+ qiime demux summarize \
+  --i-data paired-end-demux.qza \
+  --o-visualization paired-end-demux.qzv
+/home/semcgrat/miniconda3/envs/qiime2-amplicon-2025.10/lib/python3.10/site-packages/unifrac/__init__.py:9: UserWarning: pkg_resources is deprecated as an API. See https://setuptools.pypa.io/en/latest/pkg_resources.html. The pkg_resources package is slated for removal as early as 2025-11-30. Refrain from using this package or pin to Setuptools<81.
+  import pkg_resources
+Saved Visualization to: paired-end-demux.qzv
+-Copied to external hard drive
+(qiime2-amplicon-2025.10) semcgrat@DESKTOP-CVS9KKI:~/bat_fastqs_fungi$ cp paired-end-demux.qzv /mnt/f/Research_projects/Bat_micro_myco_biomes/Sequences/Fungi/Bats/
+-Looked at visualization and ran DADA2
+	-Based on primers and info in demux file; (chrome-extension://efaidnbmnnnibpcajpcglclefindmkaj/https://www.seqcenter.com/wp-content/uploads/2025/10/Example-SeqCenter-ITS2-Sequencing-Methods-1.pdf), Region Forward Sequence Reverse Sequence ITS2 ITS3f GCATCGATGAAGAACGCAG (19bp) ITS4r TCCTCCGCTTATTGATATGC (20bp); 
+2. Think about ITS amplicon length and overlap
+With ITS3/ITS4, the ITS2 region is usually in the ballpark of ~250–450 bp, depending on taxa. To be safe for merging, we want:
+\mathrm{trunc-len-f}+\mathrm{trunc-len-r}\gtrsim \mathrm{max\  expected\  amplicon\  length}+20
+If we take a conservative max of 450 bp:
+\mathrm{trunc-len-f}+\mathrm{trunc-len-r}\geq 470
+Given your quality:
+- Forward is great out to 300 → we can keep a lot.
+- Reverse has some low‑Q tail after ~227, but median Q still ~40 → we don’t need to cut it short.
+A good, quality‑aware and overlap‑safe starting point:
+- Forward truncation: --p-trunc-len-f 280
+- Reverse truncation: --p-trunc-len-r 260
+Check the sum:
+280+260=540\Rightarrow 540-450\approx 90\mathrm{\  bp\  overlap\  (or\  more\  if\  amplicons\  shorter)}
+That’s very comfortable, even for longer ITS2s.
+If your quality really stays strong to 300 on both ends, you could even push to 280 / 280 or 290 / 280, but 280 / 260 is a nice balance between keeping length and not dragging in the very worst tail.
+-Ran DADA2
+(qiime2-amplicon-2025.10) semcgrat@DESKTOP-CVS9KKI:~/bat_fastqs_fungi$ qiime dada2 denoise-paired \
+  --i-demultiplexed-seqs paired-end-demux.qza \
+  --p-trim-left-f 19 \
+  --p-trim-left-r 20 \
+  --p-trunc-len-f 280 \
+  --p-trunc-len-r 260 \
+  --o-table fungal-table.qza \
+  --o-representative-sequences fungal-rep-seqs.qza \
+  --o-denoising-stats fungal-denoising-stats.qza \
+  --o-base-transition-stats fungal-base-transition-stats.qza
+/home/semcgrat/miniconda3/envs/qiime2-amplicon-2025.10/lib/python3.10/site-packages/unifrac/__init__.py:9: UserWarning: pkg_resources is deprecated as an API. See https://setuptools.pypa.io/en/latest/pkg_resources.html. The pkg_resources package is slated for removal as early as 2025-11-30. Refrain from using this package or pin to Setuptools<81.
+  import pkg_resources
+Saved FeatureTable[Frequency] to: fungal-table.qza
+Saved FeatureData[Sequence] to: fungal-rep-seqs.qza
+Saved SampleData[DADA2Stats] to: fungal-denoising-stats.qza
+Saved DADA2BaseTransitionStats to: fungal-base-transition-stats.qza
+(qiime2-amplicon-2025.10) semcgrat@DESKTOP-CVS9KKI:~/bat_fastqs_fungi$ qiime metadata tabulate \
+  --m-input-file fungal-denoising-stats.qza \
+  --o-visualization fungal-denoising-stats.qzv
+/home/semcgrat/miniconda3/envs/qiime2-amplicon-2025.10/lib/python3.10/site-packages/unifrac/__init__.py:9: UserWarning: pkg_resources is deprecated as an API. See https://setuptools.pypa.io/en/latest/pkg_resources.html. The pkg_resources package is slated for removal as early as 2025-11-30. Refrain from using this package or pin to Setuptools<81.
+  import pkg_resources
+Saved Visualization to: fungal-denoising-stats.qzv
+(qiime2-amplicon-2025.10) semcgrat@DESKTOP-CVS9KKI:~/bat_fastqs_fungi$ cp fungal-denoising-stats.qzv /mnt/f/Research_projects/B
+at_micro_myco_biomes/Sequences/Fungi/Bats/
+-Copied over metadata file
+(qiime2-amplicon-2025.10) semcgrat@DESKTOP-CVS9KKI:~/bat_fastqs_fungi$ cp /mnt/f/Research_projects/Bat_micro_myco_biomes/Metadata.txt ~/bat_fastqs_fungi
+(qiime2-amplicon-2025.10) semcgrat@DESKTOP-CVS9KKI:~/bat_fastqs_fungi$ qiime feature-table summarize \
+  --i-table fungal-table.qza \
+  --o-visualization fungal-table.qzv \
+  --m-sample-metadata-file Metadata.txt
+
+qiime feature-table tabulate-seqs \
+  --i-data fungal-rep-seqs.qza \
+  --o-visualization fungal-rep-seqs.qzv
+/home/semcgrat/miniconda3/envs/qiime2-amplicon-2025.10/lib/python3.10/site-packages/unifrac/__init__.py:9: UserWarning: pkg_resources is deprecated as an API. See https://setuptools.pypa.io/en/latest/pkg_resources.html. The pkg_resources package is slated for removal as early as 2025-11-30. Refrain from using this package or pin to Setuptools<81.
+  import pkg_resources
+Saved Visualization to: fungal-table.qzv
+/home/semcgrat/miniconda3/envs/qiime2-amplicon-2025.10/lib/python3.10/site-packages/unifrac/__init__.py:9: UserWarning: pkg_resources is deprecated as an API. See https://setuptools.pypa.io/en/latest/pkg_resources.html. The pkg_resources package is slated for removal as early as 2025-11-30. Refrain from using this package or pin to Setuptools<81.
+  import pkg_resources
+Saved Visualization to: fungal-rep-seqs.qzv
+(qiime2-amplicon-2025.10) semcgrat@DESKTOP-CVS9KKI:~/bat_fastqs_fungi$ cp fungal-table.qzv /mnt/f/Research_projects/Bat_micro_myco_biomes/Sequences/Fungi/Bats/
+(qiime2-amplicon-2025.10) semcgrat@DESKTOP-CVS9KKI:~/bat_fastqs_fungi$ cp fungal-rep-seqs.qzv /mnt/f/Research_projects/Bat_micro_myco_biomes/Sequences/Fungi/Bats/
+-Downloaded unite_ver10_99_all_19.02.2025-Q2-2024.10.qza file from https://github.com/colinbrislawn/unite-train/releases/tag/v10.0-2025-02-19-qiime2-2024.10
+-Moved into the correct directory from external hard drive
+(qiime2-amplicon-2025.10) semcgrat@DESKTOP-CVS9KKI:~/bat_fastqs_fungi$ cp /mnt/f/Research_projects/Bat_micro_myco_biomes/Sequences/Fungi/Bats/unite_ver10_99_all_19.02.2025-Q2-2024.10.qza ~/bat_fastqs_fungi
+-Tried to assign taxonomy using the downloaded, pre-trained classifier...
+(qiime2-amplicon-2025.10) semcgrat@DESKTOP-CVS9KKI:~/bat_fastqs_fungi$ qiime feature-classifier classify-sklearn \
+  --i-classifier unite_ver10_99_all_19.02.2025-Q2-2024.10.qza \
+  --i-reads fungal-rep-seqs.qza \
+  --o-classification fungal-taxonomy.qza
+/home/semcgrat/miniconda3/envs/qiime2-amplicon-2025.10/lib/python3.10/site-packages/unifrac/__init__.py:9: UserWarning: pkg_resources is deprecated as an API. See https://setuptools.pypa.io/en/latest/pkg_resources.html. The pkg_resources package is slated for removal as early as 2025-11-30. Refrain from using this package or pin to Setuptools<81.
+  import pkg_resources
+Plugin error from feature-classifier:
+
+  Unable to allocate 9.22 GiB for an array with shape (1238155264,) and data type float64
+
+Debug info has been saved to /tmp/qiime2-q2cli-err-5gsx31f4.log
+...but it says I don't have enough memory. Trying something else.
+-Downloaded from (https://doi.plutof.ut.ee/doi/10.15156/BIO/3301241)
+(qiime2-amplicon-2025.10) semcgrat@DESKTOP-CVS9KKI:~/bat_fastqs_fungi$ cp /mnt/f/Research_projects/Bat_micro_myco_biomes/Sequences/Fungi/Bats/sh_qiime_release_19.02.2025/sh_refs_qiime_ver10_dynamic_19.02.2025.fasta ~/bat_fastqs_fungi
+(qiime2-amplicon-2025.10) semcgrat@DESKTOP-CVS9KKI:~/bat_fastqs_fungi$ cp /mnt/f/Research_projects/Bat_micro_myco_biomes/Sequences/Fungi/Bats/sh_qiime_release_19.02.2025/sh_taxonomy_qiime_ver10_dynamic_19.02.2025.txt ~/bat_fastqs_fungi
+(qiime2-amplicon-2025.10) semcgrat@DESKTOP-CVS9KKI:~/bat_fastqs_fungi$ qiime tools import \
+  --type 'FeatureData[Sequence]' \
+  --input-path sh_refs_qiime_ver10_dynamic_19.02.2025.fasta \
+  --output-path unite-seqs.qza
+
+qiime tools import \
+  --type 'FeatureData[Taxonomy]' \
+  --input-format HeaderlessTSVTaxonomyFormat \
+  --input-path sh_taxonomy_qiime_ver10_dynamic_19.02.2025.txt \
+  --output-path unite-taxonomy.qza
+/home/semcgrat/miniconda3/envs/qiime2-amplicon-2025.10/lib/python3.10/site-packages/unifrac/__init__.py:9: UserWarning: pkg_resources is deprecated as an API. See https://setuptools.pypa.io/en/latest/pkg_resources.html. The pkg_resources package is slated for removal as early as 2025-11-30. Refrain from using this package or pin to Setuptools<81.
+  import pkg_resources
+Imported sh_refs_qiime_ver10_dynamic_19.02.2025.fasta as DNASequencesDirectoryFormat to unite-seqs.qza
+/home/semcgrat/miniconda3/envs/qiime2-amplicon-2025.10/lib/python3.10/site-packages/unifrac/__init__.py:9: UserWarning: pkg_resources is deprecated as an API. See https://setuptools.pypa.io/en/latest/pkg_resources.html. The pkg_resources package is slated for removal as early as 2025-11-30. Refrain from using this package or pin to Setuptools<81.
+  import pkg_resources
+Imported sh_taxonomy_qiime_ver10_dynamic_19.02.2025.txt as HeaderlessTSVTaxonomyFormat to unite-taxonomy.qza
+(qiime2-amplicon-2025.10) semcgrat@DESKTOP-CVS9KKI:~/bat_fastqs_fungi$ qiime feature-classifier classify-consensus-blast \
+  --i-query fungal-rep-seqs.qza \
+  --i-reference-reads unite-seqs.qza \
+  --i-reference-taxonomy unite-taxonomy.qza \
+  --o-classification fungal-taxonomy.qza \
+  --o-search-results fungal-search-results.qza \
+  --p-perc-identity 0.97 \
+  --p-query-cov 0.80
+/home/semcgrat/miniconda3/envs/qiime2-amplicon-2025.10/lib/python3.10/site-packages/unifrac/__init__.py:9: UserWarning: pkg_resources is deprecated as an API. See https://setuptools.pypa.io/en/latest/pkg_resources.html. The pkg_resources package is slated for removal as early as 2025-11-30. Refrain from using this package or pin to Setuptools<81.
+  import pkg_resources
+Saved FeatureData[Taxonomy] to: fungal-taxonomy.qza
+Saved FeatureData[BLAST6] to: fungal-search-results.qza
+(qiime2-amplicon-2025.10) semcgrat@DESKTOP-CVS9KKI:~/bat_fastqs_fungi$ qiime taxa barplot \
+  --i-table fungal-table.qza \
+  --i-taxonomy fungal-taxonomy.qza \
+  --m-metadata-file Metadata.txt \
+  --o-visualization fungal-taxa-barplot.qzv
+/home/semcgrat/miniconda3/envs/qiime2-amplicon-2025.10/lib/python3.10/site-packages/unifrac/__init__.py:9: UserWarning: pkg_resources is deprecated as an API. See https://setuptools.pypa.io/en/latest/pkg_resources.html. The pkg_resources package is slated for removal as early as 2025-11-30. Refrain from using this package or pin to Setuptools<81.
+  import pkg_resources
+Saved Visualization to: fungal-taxa-barplot.qzv
+(qiime2-amplicon-2025.10) semcgrat@DESKTOP-CVS9KKI:~/bat_fastqs_fungi$ cp fungal-taxa-barplot.qzv /mnt/f/Research_projects/Bat_micro_myco_biomes/Sequences/Fungi/Bats/
+
+
+(qiime2-amplicon-2025.10) semcgrat@DESKTOP-CVS9KKI:~/bat_fastqs_fungi$ cd ~/bat_fastqs
+(qiime2-amplicon-2025.10) semcgrat@DESKTOP-CVS9KKI:~/bat_fastqs$ pip install git+https://github.com/bokulich-lab/RESCRIPt.git
+Collecting git+https://github.com/bokulich-lab/RESCRIPt.git
+(qiime2-amplicon-2025.10) semcgrat@DESKTOP-CVS9KKI:~/bat_fastqs$ cp /mnt/f/Research_projects/Bat_micro_myco_biomes/Sequences/Bacteria/Bats/silva-138-99-nb-classifier.qza ~/bat_fastqs
+
+(qiime2-amplicon-2025.10) semcgrat@DESKTOP-CVS9KKI:~/bat_fastqs_fungi$ cp ~/bat_fastqs_fungi/fungal-rep-seqs.qza /mnt/f/Research_projects/Bat_micro_myco_biomes/Sequences/Bacteria/Bats/
+(qiime2-amplicon-2025.10) semcgrat@DESKTOP-CVS9KKI:~/bat_fastqs_fungi$ cp ~/bat_fastqs_fungi/fungal-table.qza /mnt/f/Research_p
+rojects/Bat_micro_myco_biomes/Sequences/Bacteria/Bats/
+
+-Downloaded pre-trained classifier from here https://github.com/tripitakit/qiime2classifiers/blob/master/silva-138.2-ssu-nr99-341f-806r-classifier.qza
+-Placed on external hard drive then copied over to bacteria directory
+(qiime2-amplicon-2025.10) semcgrat@DESKTOP-CVS9KKI:~/bat_fastqs$ cp /mnt/f/Research_projects/Bat_micro_myco_biomes/Sequences/Bacteria/Bats/silva-138.2-ssu-nr99-341f-806r-classifier.qza ~/bat_fastqs
+(qiime2-amplicon-2025.10) semcgrat@DESKTOP-CVS9KKI:~/bat_fastqs$ qiime feature-classifier classify-sklearn \
+  --i-classifier silva-138.2-ssu-nr99-341f-806r-classifier.qza \
+  --i-reads rep-seqs.qza \
+  --o-classification bacterial-taxonomy.qza
+/home/semcgrat/miniconda3/envs/qiime2-amplicon-2025.10/lib/python3.10/site-packages/unifrac/__init__.py:9: UserWarning: pkg_resources is deprecated as an API. See https://setuptools.pypa.io/en/latest/pkg_resources.html. The pkg_resources package is slated for removal as early as 2025-11-30. Refrain from using this package or pin to Setuptools<81.
+  import pkg_resources
+Saved FeatureData[Taxonomy] to: bacterial-taxonomy.qza
+(qiime2-amplicon-2025.10) semcgrat@DESKTOP-CVS9KKI:~/bat_fastqs$ qiime metadata tabulate   --m-input-file bacterial-taxonomy.qz
+a   --o-visualization bacterial-taxonomy.qzv
+/home/semcgrat/miniconda3/envs/qiime2-amplicon-2025.10/lib/python3.10/site-packages/unifrac/__init__.py:9: UserWarning: pkg_resources is deprecated as an API. See https://setuptools.pypa.io/en/latest/pkg_resources.html. The pkg_resources package is slated for removal as early as 2025-11-30. Refrain from using this package or pin to Setuptools<81.
+  import pkg_resources
+Saved Visualization to: bacterial-taxonomy.qzv
+(qiime2-amplicon-2025.10) semcgrat@DESKTOP-CVS9KKI:~/bat_fastqs$ cp ~/bat_fastqs/bacterial-taxonomy.qzv /mnt/f/Research_project
+s/Bat_micro_myco_biomes/Sequences/Bacteria/Bats/
+
+(qiime2-amplicon-2025.10) semcgrat@DESKTOP-CVS9KKI:~/bat_fastqs$ qiime alignment mafft \
+  --i-sequences rep-seqs.qza \
+  --o-alignment aligned-rep-seqs.qza
+/home/semcgrat/miniconda3/envs/qiime2-amplicon-2025.10/lib/python3.10/site-packages/unifrac/__init__.py:9: UserWarning: pkg_resources is deprecated as an API. See https://setuptools.pypa.io/en/latest/pkg_resources.html. The pkg_resources package is slated for removal as early as 2025-11-30. Refrain from using this package or pin to Setuptools<81.
+  import pkg_resources
+Saved FeatureData[AlignedSequence] to: aligned-rep-seqs.qza
+(qiime2-amplicon-2025.10) semcgrat@DESKTOP-CVS9KKI:~/bat_fastqs$ qiime alignment mask \
+  --i-alignment aligned-rep-seqs.qza \
+  --o-masked-alignment masked-aligned-rep-seqs.qza
+/home/semcgrat/miniconda3/envs/qiime2-amplicon-2025.10/lib/python3.10/site-packages/unifrac/__init__.py:9: UserWarning: pkg_resources is deprecated as an API. See https://setuptools.pypa.io/en/latest/pkg_resources.html. The pkg_resources package is slated for removal as early as 2025-11-30. Refrain from using this package or pin to Setuptools<81.
+  import pkg_resources
+Saved FeatureData[AlignedSequence] to: masked-aligned-rep-seqs.qza
+(qiime2-amplicon-2025.10) semcgrat@DESKTOP-CVS9KKI:~/bat_fastqs$ qiime phylogeny fasttree \
+  --i-alignment masked-aligned-rep-seqs.qza \
+  --o-tree unrooted-tree.qza
+/home/semcgrat/miniconda3/envs/qiime2-amplicon-2025.10/lib/python3.10/site-packages/unifrac/__init__.py:9: UserWarning: pkg_resources is deprecated as an API. See https://setuptools.pypa.io/en/latest/pkg_resources.html. The pkg_resources package is slated for removal as early as 2025-11-30. Refrain from using this package or pin to Setuptools<81.
+  import pkg_resources
+Saved Phylogeny[Unrooted] to: unrooted-tree.qza
+(qiime2-amplicon-2025.10) semcgrat@DESKTOP-CVS9KKI:~/bat_fastqs$ qiime phylogeny midpoint-root \
+  --i-tree unrooted-tree.qza \
+  --o-rooted-tree rooted-tree.qza
+/home/semcgrat/miniconda3/envs/qiime2-amplicon-2025.10/lib/python3.10/site-packages/unifrac/__init__.py:9: UserWarning: pkg_resources is deprecated as an API. See https://setuptools.pypa.io/en/latest/pkg_resources.html. The pkg_resources package is slated for removal as early as 2025-11-30. Refrain from using this package or pin to Setuptools<81.
+  import pkg_resources
+Saved Phylogeny[Rooted] to: rooted-tree.qza
+(qiime2-amplicon-2025.10) semcgrat@DESKTOP-CVS9KKI:~/bat_fastqs$ cp ~/bat_fastqs/rooted-tree.qza /mnt/f/Research_projects/Bat_micro_myco_biomes/Sequences/Bacteria/Bats/
+(qiime2-amplicon-2025.10) semcgrat@DESKTOP-CVS9KKI:~/bat_fastqs$ cp ~/bat_fastqs/rep-seqs.qza /mnt/f/Research_projects/Bat_micro_myco_biomes/Sequences/Bacteria/Bats/
+
+(qiime2-amplicon-2025.10) semcgrat@DESKTOP-CVS9KKI:~/bat_fastqs_fungi$ qiime alignment mafft \
+  --i-sequences fungal-rep-seqs.qza \
+  --o-alignment fungal-aligned-rep-seqs.qza
+/home/semcgrat/miniconda3/envs/qiime2-amplicon-2025.10/lib/python3.10/site-packages/unifrac/__init__.py:9: UserWarning: pkg_resources is deprecated as an API. See https://setuptools.pypa.io/en/latest/pkg_resources.html. The pkg_resources package is slated for removal as early as 2025-11-30. Refrain from using this package or pin to Setuptools<81.
+  import pkg_resources
+Saved FeatureData[AlignedSequence] to: fungal-aligned-rep-seqs.qza
+(qiime2-amplicon-2025.10) semcgrat@DESKTOP-CVS9KKI:~/bat_fastqs_fungi$ qiime alignment mask \
+  --i-alignment fungal-aligned-rep-seqs.qza \
+  --o-masked-alignment fungal-masked-aligned-rep-seqs.qza
+/home/semcgrat/miniconda3/envs/qiime2-amplicon-2025.10/lib/python3.10/site-packages/unifrac/__init__.py:9: UserWarning: pkg_resources is deprecated as an API. See https://setuptools.pypa.io/en/latest/pkg_resources.html. The pkg_resources package is slated for removal as early as 2025-11-30. Refrain from using this package or pin to Setuptools<81.
+  import pkg_resources
+Saved FeatureData[AlignedSequence] to: fungal-masked-aligned-rep-seqs.qza
+(qiime2-amplicon-2025.10) semcgrat@DESKTOP-CVS9KKI:~/bat_fastqs_fungi$ qiime phylogeny fasttree \
+  --i-alignment fungal-masked-aligned-rep-seqs.qza \
+  --o-tree fungal-unrooted-tree.qza
+/home/semcgrat/miniconda3/envs/qiime2-amplicon-2025.10/lib/python3.10/site-packages/unifrac/__init__.py:9: UserWarning: pkg_resources is deprecated as an API. See https://setuptools.pypa.io/en/latest/pkg_resources.html. The pkg_resources package is slated for removal as early as 2025-11-30. Refrain from using this package or pin to Setuptools<81.
+  import pkg_resources
+Saved Phylogeny[Unrooted] to: fungal-unrooted-tree.qza
+(qiime2-amplicon-2025.10) semcgrat@DESKTOP-CVS9KKI:~/bat_fastqs_fungi$ qiime phylogeny midpoint-root \
+  --i-tree fungal-unrooted-tree.qza \
+  --o-rooted-tree fungal-rooted-tree.qza
+/home/semcgrat/miniconda3/envs/qiime2-amplicon-2025.10/lib/python3.10/site-packages/unifrac/__init__.py:9: UserWarning: pkg_resources is deprecated as an API. See https://setuptools.pypa.io/en/latest/pkg_resources.html. The pkg_resources package is slated for removal as early as 2025-11-30. Refrain from using this package or pin to Setuptools<81.
+  import pkg_resources
+Saved Phylogeny[Rooted] to: fungal-rooted-tree.qza
+(qiime2-amplicon-2025.10) semcgrat@DESKTOP-CVS9KKI:~/bat_fastqs_fungi$ cp ~/bat_fastqs_fungi/fungal-taxonomy.qza /mnt/f/Research_projects/Bat_micro_myco_biomes/Sequences/Fungi/Bats/
+(qiime2-amplicon-2025.10) semcgrat@DESKTOP-CVS9KKI:~/bat_fastqs_fungi$ cp ~/bat_fastqs_fungi/fungal-rooted-tree.qza /mnt/f/Rese
+arch_projects/Bat_micro_myco_biomes/Sequences/Fungi/Bats/
+(base) semcgrat@DESKTOP-CVS9KKI:~/bat_fastqs$ cp ~/bat_fastqs/bacterial-taxonomy.qza /mnt/f/Research_projects/Bat_micro_myco_biomes/Sequences/Bacteria/Bats/
+(base) semcgrat@DESKTOP-CVS9KKI:~/bat_fastqs$ cp ~/bat_fastqs/table.qza /mnt/f/Research_projects/Bat_micro_myco_biomes/Sequences/Bacteria/Bats/
+
+
+
